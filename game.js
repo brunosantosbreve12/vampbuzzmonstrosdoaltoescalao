@@ -1,6 +1,7 @@
 /* =========================================================
    VAMPBUZZ - MONSTROS DO ALTO ESCALÃO
-   Jogo 2D de plataforma: 6 fases, 2 chefões (Vamp e Buzz)
+   Jogo de plataforma 2.5D: 6 fases, 2 chefões (Vamp e Buzz)
+   O cenário 3D fica em world3d.js (Three.js)
    ========================================================= */
 (() => {
   'use strict';
@@ -442,6 +443,9 @@
   let shake = 0, flash = 0, flashColor = '255,255,255';
   const G = { phase: 0, score: 0, lives: 3, phaseStartScore: 0 };
   let L = null;          // fase atual
+  let D3 = false;        // cenário 3D ativo neste quadro
+  const TITLE_L = { key: 'title', idx: 9, width: 3600, plats: [] };
+  function use3D() { return !!(window.World3D && window.World3D.ok) && (state === 'title' || (L && L.scene === 'cemiterio')); }
   let camX = 0;
   let pShots = [], eShots = [], parts = [], popups = [];
   const DEBUG_START = (() => { const m = location.search.match(/fase=(\d)/); return m ? Math.max(0, Math.min(5, +m[1] - 1)) : 0; })();
@@ -1518,7 +1522,7 @@
     for (const p of L.pickups) {
       const x = p.x - camX; if (x < -40 || x > W + 40) continue;
       const by = p.y + Math.sin(p.t * 3) * 4;
-      if (p.type === 'coin') drawCoin(x, by, p.t);
+      if (p.type === 'coin') { if (!D3) drawCoin(x, by, p.t); }
       else drawHeart(x, by, 4, C.red);
     }
     if (L.pot) drawPot(L.pot);
@@ -1614,7 +1618,7 @@
   function drawEnemies() {
     for (const e of L.enemies) {
       if (!e.active) continue;
-      if (e.type === 'bat') drawBat(e);
+      if (e.type === 'bat') { if (!D3) drawBat(e); }
       else if (e.type === 'drone') drawDrone(e);
       else drawWorker(e);
     }
@@ -1678,7 +1682,7 @@
     ctx.fillStyle = 'rgba(0,0,0,0.45)';
     const shW = spr ? spr.width * (hh.h / spr.height) * 0.7 : 40;
     const surf = P.onPlat ? P.onPlat.y : GROUND;
-    if (!P.dead) ctx.fillRect(Math.round(x - shW / 2), Math.round(P.onGround ? y : Math.min(GROUND, findSurface())), Math.round(shW), 5);
+    if (!P.dead && !D3) ctx.fillRect(Math.round(x - shW / 2), Math.round(P.onGround ? y : Math.min(GROUND, findSurface())), Math.round(shW), 5);
     if (!spr) { ctx.fillStyle = C.green; ctx.fillRect(x - 20, y - hh.h, 40, hh.h); return; }
     const running = P.onGround && Math.abs(P.vx) > 30;
     let sx = 1, sy = 1, rot = 0, bob = 0;
@@ -1865,6 +1869,13 @@
   const titleBats = Array.from({ length: 7 }, (_, i) => ({ x: Math.random() * 1400, y: 40 + Math.random() * 300, s: 40 + Math.random() * 60, t: Math.random() * 6 }));
   function drawTitle() {
     // fundo metade vamp / metade buzz
+    if (D3) {
+      // cenário 3D ao fundo, escurecido para o menu ficar legível
+      const g = ctx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, 'rgba(11,0,20,0.55)'); g.addColorStop(0.5, 'rgba(11,0,20,0.25)'); g.addColorStop(1, 'rgba(11,0,20,0.6)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      for (const b of titleBats) { b.t += 0.016; b.x -= b.s * 0.016; if (b.x < -40) { b.x = W + 40; b.y = 40 + Math.random() * H * 0.6; } }
+    } else {
     const g = ctx.createLinearGradient(0, 0, W, H);
     g.addColorStop(0, '#2a0548'); g.addColorStop(0.5, '#0b0014'); g.addColorStop(1, '#063300');
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
@@ -1878,6 +1889,7 @@
     for (const b of titleBats) {
       b.t += 0.016; b.x -= b.s * 0.016; if (b.x < -40) { b.x = W + 40; b.y = 40 + Math.random() * H * 0.6; }
       drawBat({ x: b.x + camX * 0, y: b.y + Math.sin(b.t * 3) * 10, t: b.t, flash: 0 });
+    }
     }
     camX = 0;
 
@@ -2025,10 +2037,29 @@
   }
 
   // ---------- render principal ----------
+  // envia o estado do jogo para o cenário 3D
+  function render3D() {
+    if (state === 'title') {
+      const cx = 1300 + Math.sin(time * 0.06) * 1000;
+      for (const b of titleBats) { b.type = 'bat'; b.yy = b.y + Math.sin(b.t * 3) * 10; b.flash = 0; }
+      window.World3D.render({ L: TITLE_L, GROUND, camX: cx, time, shake: 0, bats: titleBats, batX: b => cx + b.x, coins: [] });
+      return;
+    }
+    const hh = hero(), spr = SPR[hh.id];
+    const surf = P.onGround ? P.y : findSurface();
+    window.World3D.render({
+      L, GROUND, camX, time, shake,
+      bats: L.enemies, coins: L.pickups,
+      shadow: { show: !P.dead && state !== 'victory', x: P.x, y: P.y, surf, w: spr ? spr.width * (hh.h / spr.height) * 0.8 : 40 }
+    });
+  }
   function render() {
     ctx.setTransform(SF, 0, 0, SF, 0, 0);
+    ctx.clearRect(0, 0, W, H);
     ctx.imageSmoothingEnabled = true;
     ui = [];
+    D3 = state !== 'loading' && state !== 'sheet' && use3D();
+    if (D3) render3D(); else if (window.World3D && window.World3D.hide) window.World3D.hide();
     if (state === 'loading') {
       ctx.fillStyle = '#0b0014'; ctx.fillRect(0, 0, W, H);
       text('CARREGANDO...', W / 2, H / 2, 16, C.green);
@@ -2039,9 +2070,11 @@
 
     ctx.save();
     if (shake > 0) ctx.translate(Math.round(rand(-7, 7)), Math.round(rand(-7, 7)));
-    if (L.env === 'vamp') drawVampBG(); else drawBuzzBG();
-    drawGround();
-    drawPlats();
+    if (!D3) {
+      if (L.env === 'vamp') drawVampBG(); else drawBuzzBG();
+      drawGround();
+      drawPlats();
+    }
     drawPortal();
     drawPickups();
     drawEnemies();
@@ -2082,6 +2115,7 @@
     if (bw > 2400) bw = 2400;
     canvas.width = bw; canvas.height = Math.round(bw * H / W);
     SF = canvas.width / W;
+    if (window.World3D && window.World3D.ok) window.World3D.resize(cssW, cssH, W, H, dpr);
     layoutControls();
     // ajusta a fase atual ao novo tamanho
     if (L) {

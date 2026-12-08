@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="description" content="VampBuzz - Monstros do Alto Escalão. Jogo 2D: enfrente o Vamp e o Buzz em 6 fases!">
-<title>VampBuzz - Monstros do Alto Escalão</title>
+<title>VampBuzz 3D - Monstros do Alto Escalão</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
@@ -25,11 +25,19 @@
     -webkit-tap-highlight-color: transparent;
   }
   body { display: flex; align-items: center; justify-content: center; }
-  canvas { display: block; background: #0b0014; touch-action: none; }
+  #stage { position: relative; }
+  canvas { display: block; touch-action: none; }
+  #world { position: absolute; left: 0; top: 0; background: #0b0014; }
+  #game { position: relative; background: transparent; }
 </style>
 </head>
 <body>
-<canvas id="game"></canvas>
+<div id="stage">
+  <canvas id="world"></canvas>
+  <canvas id="game"></canvas>
+</div>
+<script src="lib/three.min.js"></script>
+<script src="world3d.js"></script>
 <script src="game.js"></script>
 </body>
 </html>
